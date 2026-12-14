@@ -13,12 +13,28 @@
     <p class="sub">Only the owner sees this page.</p>
 
     <div class="howto">
-      <strong>How to:</strong> keys are added in Cloudflare, never here. Go to your Worker
-      in the Cloudflare dashboard → <strong>Settings</strong> → <strong>Variables and Secrets</strong>
-      → <strong>Add</strong>, choose type <strong>Secret</strong>, then deploy.
+      <strong>How to:</strong> set an invite code below and give it to people you want in the studio.
+      The fal.ai key is added in Cloudflare, never here: your Worker → <strong>Settings</strong> →
+      <strong>Variables and Secrets</strong> → <strong>Add</strong>, type <strong>Secret</strong>, name
+      <strong>FAL_KEY</strong>, then <strong>Deploy</strong>.
     </div>
 
     <div class="card rows" id="checks"><p class="sub">Loading…</p></div>
+
+    <h2 style="margin-top:32px;font-size:20px">Invite people</h2>
+    <div class="card">
+      <form id="invite-form" class="rows">
+        <div class="row">
+          <div>
+            <div class="what">Invite code</div>
+            <div class="why">Anyone with this code can create an account. Setting a new one replaces the old one.</div>
+          </div>
+          <div class="inline"><input id="invite" type="text" minlength="6" autocomplete="off" placeholder="New code" style="width:180px" required>
+            <button type="submit">Set</button></div>
+        </div>
+      </form>
+      <p class="msg" id="invite-msg"></p>
+    </div>
 
     <h2 style="margin-top:32px;font-size:20px">Spending</h2>
     <div class="card">
@@ -48,7 +64,7 @@
 
     const CHECKS = [
       ['falKeySet', 'fal.ai key (FAL_KEY)', 'Needed to make clips. Add it as a Secret in Cloudflare.'],
-      ['signupCodeSet', 'Invite code (SIGNUP_CODE)', 'People need this code to create an account.'],
+      ['signupCodeSet', 'Invite code', 'People need this code to create an account. Set it below.'],
       ['r2Ready', 'File storage (R2)', 'Where songs, clips and renders are saved.'],
     ];
 
@@ -63,6 +79,19 @@
     }
 
     render(await api('/api/settings'));
+
+    const inviteMsg = document.getElementById('invite-msg');
+    document.getElementById('invite-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('invite');
+      try {
+        render(await api('/api/settings', { method: 'PUT', body: { inviteCode: input.value } }));
+        input.value = '';
+        inviteMsg.className = 'msg ok'; inviteMsg.textContent = 'Invite code set. Share it with people you want in.';
+      } catch (err) {
+        inviteMsg.className = 'msg error'; inviteMsg.textContent = err.message;
+      }
+    };
 
     const msg = document.getElementById('msg');
     document.getElementById('cap-form').onsubmit = async (e) => {

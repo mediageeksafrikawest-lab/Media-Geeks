@@ -24,7 +24,7 @@
         </form>
 
         <form id="form-up" hidden>
-          <label>Invite code <input name="inviteCode" autocomplete="off" required></label>
+          <label id="invite-row">Invite code <input name="inviteCode" autocomplete="off" required></label>
           <label>Your name <input name="name" autocomplete="name" required></label>
           <label>Email <input name="email" type="email" autocomplete="email" required></label>
           <label>Password (10+ characters) <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
@@ -53,14 +53,18 @@
     tabs.in.onclick = () => show('in');
     tabs.up.onclick = () => show('up');
 
-    // No accounts yet? Start on "Create account".
+    // No accounts yet? The first one is the owner's, and needs no invite code.
+    let firstAccount = false;
     api('/api/status').then((s) => {
       if (!s.hasUsers) {
+        firstAccount = true;
+        const row = document.getElementById('invite-row');
+        row.hidden = true;
+        row.querySelector('input').required = false;
+        tabs.up.textContent = 'Create owner account';
         show('up');
         msg.className = 'msg';
-        msg.textContent = s.signupOpen
-          ? 'No accounts yet. The first account becomes the owner.'
-          : 'Sign-up is closed until the owner sets an invite code (SIGNUP_CODE) in Cloudflare.';
+        msg.textContent = 'Welcome! Create the owner account. No invite code needed for the first one.';
       }
     }).catch(() => {});
 

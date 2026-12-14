@@ -30,7 +30,10 @@ async function handleApi(request, env, url) {
 
   switch (route) {
     case 'GET /api/status':
-      return json({ signupOpen: Boolean(env.SIGNUP_CODE), hasUsers: (await countUsers(env)) > 0 });
+    {
+      const hasUsers = (await countUsers(env)) > 0;
+      return json({ hasUsers, signupOpen: !hasUsers || (await inviteCodeSet(env)) });
+    }
     case 'POST /api/signup':
       return signup(request, env);
     case 'POST /api/login':
@@ -52,14 +55,19 @@ async function handleApi(request, env, url) {
 // ---------- accounts ----------
 
 async function signup(request, env) {
-  if (!env.SIGNUP_CODE) throw new HttpError(403, 'Sign-up is closed. The owner needs to set an invite code first.');
   const body = await readJson(request);
   const email = cleanEmail(body.email);
   const name = String(body.name || '').trim().slice(0, 80);
   const password = String(body.password || '');
   const code = String(body.inviteCode || '');
 
-  if (!(await safeEqual(code, env.SIGNUP_CODE))) throw new HttpError(403, 'That invite code is not right.');
+  // The very first account becomes the owner and needs no code.
+  // Everyone after that needs the invite code the owner set.
+  const firstAccount = (await countUsers(env)) === 0;
+  if (!firstAccount) {
+    if (!(await inviteCodeSet(env))) throw new HttpError(403, 'Sign-up is closed. Ask the owner for an invite.');
+    if (!(await checkInviteCode(env, code))) throw new HttpError(403, 'That invite code is not right.');
+  }
   if (!email) throw new HttpError(400, 'Enter a valid email.');
   if (!name) throw new HttpError(400, 'Enter your name.');
   if (password.length < 10) throw new HttpError(400, 'Use a password of at least 10 characters.');
@@ -67,8 +75,7 @@ async function signup(request, env) {
   const existing = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
   if (existing) throw new HttpError(409, 'There is already an account with that email.');
 
-  // The first account becomes the owner.
-  const role = (await countUsers(env)) === 0 ? 'owner' : 'member';
+  const role = firstAccount ? 'owner' : 'member';
   const hash = await hashPassword(password);
   const res = await env.DB.prepare('INSERT INTO users (email, name, password_hash, role) VALUES (?, ?, ?, ?)')
     .bind(email, name, hash, role).run();
@@ -128,7 +135,7 @@ async function getSettings(request, env) {
     "SELECT COALESCE(SUM(usd), 0) AS total FROM spend_log WHERE created_at >= datetime('now', 'start of day')").first();
   return json({
     falKeySet: Boolean(env.FAL_KEY),
-    signupCodeSet: Boolean(env.SIGNUP_CODE),
+    signupCodeSet: await inviteCodeSet(env),
     r2Ready: Boolean(env.MEDIA),
     dailyCapUsd: Number(cap),
     spentTodayUsd: Number(spent.total),
@@ -138,11 +145,35 @@ async function getSettings(request, env) {
 async function putSettings(request, env) {
   await requireOwner(request, env);
   const body = await readJson(request);
-  const cap = Number(body.dailyCapUsd);
-  if (!Number.isFinite(cap) || cap < 0 || cap > 10000) throw new HttpError(400, 'Daily cap must be a number between 0 and 10000.');
-  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-    .bind('daily_cap_usd', String(Math.round(cap * 100) / 100)).run();
+  if (body.dailyCapUsd !== undefined) {
+    const cap = Number(body.dailyCapUsd);
+    if (!Number.isFinite(cap) || cap < 0 || cap > 10000) throw new HttpError(400, 'Daily cap must be a number between 0 and 10000.');
+    await setSetting(env, 'daily_cap_usd', String(Math.round(cap * 100) / 100));
+  }
+  if (body.inviteCode !== undefined) {
+    const code = String(body.inviteCode).trim();
+    if (code.length < 6) throw new HttpError(400, 'Use an invite code of at least 6 characters.');
+    // Stored scrambled, so nobody can read it back out of the database.
+    await setSetting(env, 'invite_code_hash', await sha256('invite:' + code));
+  }
   return getSettings(request, env);
+}
+
+async function setSetting(env, key, value) {
+  await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .bind(key, value).run();
+}
+
+// Invite code: set by the owner in Settings (or, optionally, as the SIGNUP_CODE secret in Cloudflare).
+async function inviteCodeSet(env) {
+  return Boolean(env.SIGNUP_CODE) || Boolean(await getSetting(env, 'invite_code_hash', ''));
+}
+
+async function checkInviteCode(env, code) {
+  if (!code) return false;
+  if (env.SIGNUP_CODE && (await safeEqual(code, env.SIGNUP_CODE))) return true;
+  const stored = await getSetting(env, 'invite_code_hash', '');
+  return Boolean(stored) && (await safeEqual(await sha256('invite:' + code), stored));
 }
 
 async function getSetting(env, key, fallback) {
