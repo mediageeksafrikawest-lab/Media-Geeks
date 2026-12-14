@@ -22,13 +22,9 @@
     }
   ],
 
-  // File storage: uploads, songs, clips, renders.
-  "r2_buckets": [
-    {
-      "binding": "MEDIA",
-      "bucket_name": "media-geeks"
-    }
-  ],
+  // File storage (R2): uploads, songs, clips, renders.
+  // Turned on in step 2 (Song room), once R2 is enabled in the Cloudflare dashboard:
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "media-geeks" }],
 
   "observability": { "enabled": true }
 
