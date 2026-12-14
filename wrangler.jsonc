@@ -1,0 +1,38 @@
+// Cloudflare settings for Media Geeks.
+// One Worker serves the site (public/) and the API (/api/*).
+{
+  "name": "media-geeks",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+
+  // The web pages. Requests to /api/* go to the Worker code first.
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Database: users, projects, songs, shots, takes, jobs, spend log, settings.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "media-geeks-studio",
+      "database_id": "f4f34ff1-7bd9-4664-9034-d018352b8e26",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // File storage: uploads, songs, clips, renders.
+  "r2_buckets": [
+    {
+      "binding": "MEDIA",
+      "bucket_name": "media-geeks"
+    }
+  ],
+
+  "observability": { "enabled": true }
+
+  // Secrets (never in this file). Add them in Cloudflare:
+  //   FAL_KEY      - fal.ai API key
+  //   SIGNUP_CODE  - invite code people need to create an account
+}

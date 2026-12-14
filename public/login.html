@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Media Geeks</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <main>
+    <div class="auth">
+      <h1 style="text-align:center">MEDIA <span style="color:var(--accent)">GEEKS</span></h1>
+      <p class="sub" style="text-align:center">Private music video studio</p>
+      <div class="card">
+        <div class="tabs">
+          <button id="tab-in">Sign in</button>
+          <button id="tab-up" class="ghost">Create account</button>
+        </div>
+
+        <form id="form-in">
+          <label>Email <input name="email" type="email" autocomplete="email" required></label>
+          <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Sign in</button>
+        </form>
+
+        <form id="form-up" hidden>
+          <label>Invite code <input name="inviteCode" autocomplete="off" required></label>
+          <label>Your name <input name="name" autocomplete="name" required></label>
+          <label>Email <input name="email" type="email" autocomplete="email" required></label>
+          <label>Password (10+ characters) <input name="password" type="password" autocomplete="new-password" minlength="10" required></label>
+          <button type="submit">Create account</button>
+        </form>
+
+        <p class="msg" id="msg"></p>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { api } from '/app.js';
+
+    const msg = document.getElementById('msg');
+    const forms = { in: document.getElementById('form-in'), up: document.getElementById('form-up') };
+    const tabs = { in: document.getElementById('tab-in'), up: document.getElementById('tab-up') };
+
+    function show(which) {
+      for (const k of ['in', 'up']) {
+        forms[k].hidden = k !== which;
+        tabs[k].className = k === which ? '' : 'ghost';
+      }
+      msg.textContent = '';
+    }
+    tabs.in.onclick = () => show('in');
+    tabs.up.onclick = () => show('up');
+
+    // No accounts yet? Start on "Create account".
+    api('/api/status').then((s) => {
+      if (!s.hasUsers) {
+        show('up');
+        msg.className = 'msg';
+        msg.textContent = s.signupOpen
+          ? 'No accounts yet. The first account becomes the owner.'
+          : 'Sign-up is closed until the owner sets an invite code (SIGNUP_CODE) in Cloudflare.';
+      }
+    }).catch(() => {});
+
+    async function submit(form, path) {
+      const button = form.querySelector('button');
+      button.disabled = true;
+      msg.className = 'msg';
+      msg.textContent = '';
+      try {
+        await api(path, { method: 'POST', body: Object.fromEntries(new FormData(form)) });
+        location.href = '/';
+      } catch (err) {
+        msg.className = 'msg error';
+        msg.textContent = err.message;
+      } finally {
+        button.disabled = false;
+      }
+    }
+    forms.in.onsubmit = (e) => { e.preventDefault(); submit(forms.in, '/api/login'); };
+    forms.up.onsubmit = (e) => { e.preventDefault(); submit(forms.up, '/api/signup'); };
+  </script>
+</body>
+</html>

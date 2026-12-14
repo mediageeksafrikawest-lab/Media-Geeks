@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Media Geeks</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top"></header>
+  <main>
+    <h1 id="hello">Welcome</h1>
+    <p class="sub">Make music videos from your song, paying only for the clips you make.</p>
+
+    <div class="howto">
+      <strong>How it works:</strong> upload a song, plan your shots, make cheap drafts,
+      pick the best take, then make only that one in HD. Rooms open up as they're built.
+    </div>
+
+    <div class="grid" id="rooms"></div>
+  </main>
+
+  <script type="module">
+    import { requireSignIn, escapeHtml } from '/app.js';
+
+    const ROOMS = [
+      ['Song', 'Upload a song, find the beat and sections.'],
+      ['Faces', 'Save an artist so they look the same in every shot.'],
+      ['Shot plan', 'Plan shots for each part of the song.'],
+      ['Make shots', 'Draft cheap takes, pick the best.'],
+      ['Lip sync', 'Sync the artist to the vocal.'],
+      ['Restyle', 'Restyle, extend, upscale your clips.'],
+      ['Cut', 'Auto cut to the beat, then fine-tune.'],
+      ['Deliver', 'Export MP4, 9:16, Spotify Canvas, XML.'],
+    ];
+
+    const user = await requireSignIn();
+    document.getElementById('hello').textContent = `Welcome, ${user.name}`;
+    document.getElementById('rooms').innerHTML = ROOMS.map(([name, what]) => `
+      <div class="card room soon">
+        <h3>${escapeHtml(name)}</h3>
+        <p>${escapeHtml(what)}</p>
+        <span class="tag">Coming soon</span>
+      </div>`).join('');
+  </script>
+</body>
+</html>

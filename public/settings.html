@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Settings · Media Geeks</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top"></header>
+  <main>
+    <h1>Settings</h1>
+    <p class="sub">Only the owner sees this page.</p>
+
+    <div class="howto">
+      <strong>How to:</strong> keys are added in Cloudflare, never here. Go to your Worker
+      in the Cloudflare dashboard → <strong>Settings</strong> → <strong>Variables and Secrets</strong>
+      → <strong>Add</strong>, choose type <strong>Secret</strong>, then deploy.
+    </div>
+
+    <div class="card rows" id="checks"><p class="sub">Loading…</p></div>
+
+    <h2 style="margin-top:32px;font-size:20px">Spending</h2>
+    <div class="card">
+      <form id="cap-form" class="rows">
+        <div class="row">
+          <div>
+            <div class="what">Daily spending cap</div>
+            <div class="why">Paid jobs are blocked once today's spend would go over this.</div>
+          </div>
+          <div class="inline">$ <input id="cap" type="number" min="0" max="10000" step="0.5" required>
+            <button type="submit">Save</button></div>
+        </div>
+        <div class="row">
+          <div class="what">Spent today</div>
+          <div id="spent">–</div>
+        </div>
+      </form>
+      <p class="msg" id="msg"></p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { api, requireSignIn } from '/app.js';
+
+    const user = await requireSignIn();
+    if (user.role !== 'owner') location.href = '/';
+
+    const CHECKS = [
+      ['falKeySet', 'fal.ai key (FAL_KEY)', 'Needed to make clips. Add it as a Secret in Cloudflare.'],
+      ['signupCodeSet', 'Invite code (SIGNUP_CODE)', 'People need this code to create an account.'],
+      ['r2Ready', 'File storage (R2)', 'Where songs, clips and renders are saved.'],
+    ];
+
+    function render(s) {
+      document.getElementById('checks').innerHTML = CHECKS.map(([key, what, why]) => `
+        <div class="row">
+          <div><div class="what">${what}</div><div class="why">${why}</div></div>
+          <span class="pill ${s[key] ? 'yes' : 'no'}">${s[key] ? 'Set' : 'Not set'}</span>
+        </div>`).join('');
+      document.getElementById('cap').value = s.dailyCapUsd;
+      document.getElementById('spent').textContent = `$${s.spentTodayUsd.toFixed(2)}`;
+    }
+
+    render(await api('/api/settings'));
+
+    const msg = document.getElementById('msg');
+    document.getElementById('cap-form').onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        render(await api('/api/settings', { method: 'PUT', body: { dailyCapUsd: Number(document.getElementById('cap').value) } }));
+        msg.className = 'msg ok'; msg.textContent = 'Saved.';
+      } catch (err) {
+        msg.className = 'msg error'; msg.textContent = err.message;
+      }
+    };
+  </script>
+</body>
+</html>
